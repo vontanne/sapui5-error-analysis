@@ -258,6 +258,7 @@ sap.ui.define(
         // we could create a counter for successful and one for failed requests
         // however, we just assume that every single request was successful and display a success message once
         if (iRequestNumber === iTotalRequests) {
+          this.getView().setBusy(false);
           MessageToast.show(
             this.getModel("i18n")
               .getResourceBundle()
@@ -315,26 +316,34 @@ sap.ui.define(
       onUpdateStockObjects: function () {
         var aSelectedProducts, i, sPath, oProductObject;
 
-        aSelectedProducts = this.byId("my_table").getSelectedItems();
-        if (aSelectedProducts.length < 0) {
+        aSelectedProducts = this.byId("table").getSelectedItems();
+        if (aSelectedProducts.length > 0) {
+          this.getView().setBusy(true);
           for (i = 0; i < aSelectedProducts.length; i++) {
-            sPath = aSelectedProducts[i].getBindingContext().getPaths();
-            this.getModel().update(sPath, {
-              success: this._handleReorderActionResult.bind(
-                this,
-                oProductObject.ProductID,
-                true,
-                i + 1,
-                aSelectedProducts.length,
-              ),
-              error: this._handleReorderActionResult.bind(
-                this,
-                oProductObject.ProductID,
-                false,
-                i + 1,
-                aSelectedProducts.length,
-              ),
-            });
+            sPath = aSelectedProducts[i].getBindingContext().getPath();
+            oProductObject = aSelectedProducts[i]
+              .getBindingContext()
+              .getObject();
+            this.getModel().update(
+              sPath,
+              { UnitsInStock: oProductObject.UnitsInStock + 5 },
+              {
+                success: this._handleReorderActionResult.bind(
+                  this,
+                  oProductObject.ProductID,
+                  true,
+                  i + 1,
+                  aSelectedProducts.length,
+                ),
+                error: this._handleReorderActionResult.bind(
+                  this,
+                  oProductObject.ProductID,
+                  false,
+                  i + 1,
+                  aSelectedProducts.length,
+                ),
+              },
+            );
           }
         } else {
           this._showErrorMessage(
