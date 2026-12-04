@@ -24,17 +24,16 @@
           "localUri": "localService/metadata.xml",
           "odataVersion": "4.0"
         }
-        
       },
       "serviceV2": {
-            "uri": "/oData/v2/",
-            "type": "OData",
-            "settings": {
-                "annotations": [],
-                "localUri": "localService/V2Service/metadata.xml",
-                "odataVersion": "2.0"
-            }
+        "uri": "/oData/v2/",
+        "type": "OData",
+        "settings": {
+          "annotations": [],
+          "localUri": "localService/V2Service/metadata.xml",
+          "odataVersion": "2.0"
         }
+      }
     }
   },
   "sap.ui": {
@@ -89,7 +88,7 @@
           "earlyRequests": true
         }
       },
-       "": {
+      "": {
         "dataSource": "serviceV2",
         "preload": true,
         "settings": {
@@ -122,9 +121,7 @@
         {
           "name": "RouteView1",
           "pattern": ":?query:",
-          "target": [
-            "TargetView1"
-          ]
+          "target": ["TargetView1"]
         }
       ],
       "targets": {
