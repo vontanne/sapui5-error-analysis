@@ -103,30 +103,30 @@ sap.ui.define(
           sTitle = this.getResourceBundle().getText("worklistTableTitleCount", [
             iTotalItems,
           ]);
-          Promise.all(
-            [
-              { path: "/countAll" },
-              { path: "/inStock", filters: this._mFilters.inStock },
-              { path: "/outOfStock", filters: this._mFilters.outOfStock },
-              { path: "/shortage", filters: this._mFilters.shortage },
-            ].map(function (oCfg) {
-              return new Promise(function (resolve) {
-                oModel.read("/Products/$count", {
-                  filters: oCfg.filters,
-                  success: function (oData) {
-                    oViewModel.setProperty(oCfg.path, oData);
-                    resolve();
-                  },
-                });
-              });
-            }),
-          );
         } else {
           sTitle = this.getResourceBundle().getText("worklistTableTitle");
         }
         this.getModel("worklistView").setProperty(
           "/worklistTableTitle",
           sTitle,
+        );
+        Promise.all(
+          [
+            { path: "/countAll" },
+            { path: "/inStock", filters: this._mFilters.inStock },
+            { path: "/outOfStock", filters: this._mFilters.outOfStock },
+            { path: "/shortage", filters: this._mFilters.shortage },
+          ].map(function (oCfg) {
+            return new Promise(function (resolve) {
+              oModel.read("/Products/$count", {
+                filters: oCfg.filters,
+                success: function (oData) {
+                  oViewModel.setProperty(oCfg.path, oData);
+                  resolve();
+                },
+              });
+            });
+          }),
         );
       },
 
