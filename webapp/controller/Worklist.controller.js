@@ -57,6 +57,7 @@ sap.ui.define(
           shortage: 0,
           outOfStock: 0,
           countAll: 0,
+          hasSelectedItems: false,
         });
         this.setModel(oViewModel, "worklistView");
 
@@ -128,6 +129,11 @@ sap.ui.define(
             });
           }),
         );
+        this._updateActionButtons();
+      },
+
+      onSelectionChange: function () {
+        this._updateActionButtons();
       },
 
       onSearch: function (oEvent) {
@@ -176,6 +182,14 @@ sap.ui.define(
             this.getResourceBundle().getText("worklistNoDataWithSearchText"),
           );
         }
+      },
+
+      _updateActionButtons: function () {
+        const hasSelectedItems = this._oTable.getSelectedItems().length > 0;
+        this.getModel("worklistView").setProperty(
+          "/hasSelectedItems",
+          hasSelectedItems,
+        );
       },
 
       /**
