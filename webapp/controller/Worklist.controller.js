@@ -149,7 +149,12 @@ sap.ui.define(
 
           if (sQuery && sQuery.length > 0) {
             aTableSearchState = [
-              new Filter("ProductName", FilterOperator.Contains, sQuery),
+              new Filter({
+                path: "ProductName",
+                operator: FilterOperator.Contains,
+                value1: sQuery,
+                caseSensitive: false,
+              }),
             ];
           }
           this._applySearch(aTableSearchState);
