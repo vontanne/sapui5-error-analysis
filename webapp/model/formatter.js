@@ -26,7 +26,7 @@ sap.ui.define(["sap/ui/core/library"], function (coreLibrary) {
      * @returns {string} sValue the state for the stock level
      */
     quantityState: function (iValue) {
-      if (iValue === 0) {
+      if (iValue <= 0) {
         return ValueState.Error;
       } else if (iValue <= 10) {
         return ValueState.Warning;

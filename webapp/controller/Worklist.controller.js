@@ -7,6 +7,7 @@ sap.ui.define(
     "sap/m/MessageToast",
     "sap/m/MessageBox",
     "project1/model/formatter",
+    "sap/m/library",
   ],
   /**
    * @param {typeof sap.ui.core.mvc.Controller} Controller
@@ -19,6 +20,7 @@ sap.ui.define(
     MessageToast,
     MessageBox,
     formatter,
+    mobileLibrary,
   ) {
     "use strict";
 
@@ -171,6 +173,15 @@ sap.ui.define(
         oTable.getBinding("items").refresh();
       },
 
+      onShareEmailPress: function () {
+        const oViewModel = this.getModel("worklistView");
+        mobileLibrary.URLHelper.triggerEmail(
+          null,
+          oViewModel.getProperty("/shareSendEmailSubject"),
+          oViewModel.getProperty("/shareSendEmailMessage"),
+        );
+      },
+
       /**
        * Internal helper method to apply both filter and search state together on the list binding
        * @param {sap.ui.model.Filter[]} aTableSearchState An array of filters for the search
@@ -185,6 +196,11 @@ sap.ui.define(
           oViewModel.setProperty(
             "/tableNoDataText",
             this.getResourceBundle().getText("worklistNoDataWithSearchText"),
+          );
+        } else {
+          oViewModel.setProperty(
+            "/tableNoDataText",
+            this.getResourceBundle().getText("tableNoDataText"),
           );
         }
       },
@@ -203,9 +219,7 @@ sap.ui.define(
        * @private
        */
       _showErrorMessage: function (sMsg) {
-        MessageBox.error(sMsg, {
-          styleClass: this.getOwnerComponent().getContentDensityClass(),
-        });
+        MessageBox.error(sMsg);
       },
 
       /**
@@ -234,14 +248,24 @@ sap.ui.define(
         iRequestNumber,
         iTotalRequests,
       ) {
-        // we could create a counter for successful and one for failed requests
-        // however, we just assume that every single request was successful and display a success message once
+        if (!bSuccess) {
+          this._iFailedRequests++;
+        }
         if (iRequestNumber === iTotalRequests) {
-          MessageToast.show(
-            this.getModel("i18n")
-              .getResourceBundle()
-              .getText("StockRemovedSuccessMsg", [iTotalRequests]),
-          );
+          this.getView().setBusy(false);
+          if (this._iFailedRequests > 0) {
+            this._showErrorMessage(
+              this.getModel("i18n")
+                .getResourceBundle()
+                .getText("StockRemovedErrorMsg"),
+            );
+          } else {
+            MessageToast.show(
+              this.getModel("i18n")
+                .getResourceBundle()
+                .getText("StockRemovedSuccessMsg", [iTotalRequests]),
+            );
+          }
         }
       },
 
@@ -260,15 +284,24 @@ sap.ui.define(
         iRequestNumber,
         iTotalRequests,
       ) {
-        // we could create a counter for successful and one for failed requests
-        // however, we just assume that every single request was successful and display a success message once
+        if (!bSuccess) {
+          this._iFailedRequests++;
+        }
         if (iRequestNumber === iTotalRequests) {
           this.getView().setBusy(false);
-          MessageToast.show(
-            this.getModel("i18n")
-              .getResourceBundle()
-              .getText("StockUpdatedSuccessMsg", [iTotalRequests]),
-          );
+          if (this._iFailedRequests > 0) {
+            this._showErrorMessage(
+              this.getModel("i18n")
+                .getResourceBundle()
+                .getText("StockUpdatedErrorMsg"),
+            );
+          } else {
+            MessageToast.show(
+              this.getModel("i18n")
+                .getResourceBundle()
+                .getText("StockUpdatedSuccessMsg", [iTotalRequests]),
+            );
+          }
         }
       },
 
@@ -283,6 +316,8 @@ sap.ui.define(
 
         aSelectedProducts = this.byId("table").getSelectedItems();
         if (aSelectedProducts.length) {
+          this.getView().setBusy(true);
+          this._iFailedRequests = 0;
           for (i = 0; i < aSelectedProducts.length; i++) {
             oProduct = aSelectedProducts[i];
             oProductId = oProduct.getBindingContext().getProperty("ProductID");
@@ -324,6 +359,7 @@ sap.ui.define(
         aSelectedProducts = this.byId("table").getSelectedItems();
         if (aSelectedProducts.length > 0) {
           this.getView().setBusy(true);
+          this._iFailedRequests = 0;
           for (i = 0; i < aSelectedProducts.length; i++) {
             sPath = aSelectedProducts[i].getBindingContext().getPath();
             oProductObject = aSelectedProducts[i]
