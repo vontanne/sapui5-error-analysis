@@ -7,6 +7,7 @@ sap.ui.define(
     "sap/m/MessageToast",
     "sap/m/MessageBox",
     "project1/model/formatter",
+    "sap/m/library",
   ],
   /**
    * @param {typeof sap.ui.core.mvc.Controller} Controller
@@ -19,6 +20,7 @@ sap.ui.define(
     MessageToast,
     MessageBox,
     formatter,
+    mobileLibrary,
   ) {
     "use strict";
 
@@ -57,6 +59,7 @@ sap.ui.define(
           shortage: 0,
           outOfStock: 0,
           countAll: 0,
+          hasSelectedItems: false,
         });
         this.setModel(oViewModel, "worklistView");
 
@@ -103,24 +106,6 @@ sap.ui.define(
           sTitle = this.getResourceBundle().getText("worklistTableTitleCount", [
             iTotalItems,
           ]);
-          Promise.all(
-            [
-              { path: "/countAll" },
-              { path: "/inStock", filters: this._mFilters.inStock },
-              { path: "/outOfStock", filters: this._mFilters.outOfStock },
-              { path: "/shortage", filters: this._mFilters.shortage },
-            ].map(function (oCfg) {
-              return new Promise(function (resolve) {
-                oModel.read("/Products/$count", {
-                  filters: oCfg.filters,
-                  success: function (oData) {
-                    oViewModel.setProperty(oCfg.path, oData);
-                    resolve();
-                  },
-                });
-              });
-            }),
-          );
         } else {
           sTitle = this.getResourceBundle().getText("worklistTableTitle");
         }
@@ -128,6 +113,29 @@ sap.ui.define(
           "/worklistTableTitle",
           sTitle,
         );
+        Promise.all(
+          [
+            { path: "/countAll" },
+            { path: "/inStock", filters: this._mFilters.inStock },
+            { path: "/outOfStock", filters: this._mFilters.outOfStock },
+            { path: "/shortage", filters: this._mFilters.shortage },
+          ].map(function (oCfg) {
+            return new Promise(function (resolve) {
+              oModel.read("/Products/$count", {
+                filters: oCfg.filters,
+                success: function (oData) {
+                  oViewModel.setProperty(oCfg.path, oData);
+                  resolve();
+                },
+              });
+            });
+          }),
+        );
+        this._updateActionButtons();
+      },
+
+      onSelectionChange: function () {
+        this._updateActionButtons();
       },
 
       onSearch: function (oEvent) {
@@ -143,7 +151,12 @@ sap.ui.define(
 
           if (sQuery && sQuery.length > 0) {
             aTableSearchState = [
-              new Filter("ProductName", FilterOperator.Contains, sQuery),
+              new Filter({
+                path: "ProductName",
+                operator: FilterOperator.Contains,
+                value1: sQuery,
+                caseSensitive: false,
+              }),
             ];
           }
           this._applySearch(aTableSearchState);
@@ -158,6 +171,15 @@ sap.ui.define(
       onRefresh: function () {
         var oTable = this.byId("table");
         oTable.getBinding("items").refresh();
+      },
+
+      onShareEmailPress: function () {
+        const oViewModel = this.getModel("worklistView");
+        mobileLibrary.URLHelper.triggerEmail(
+          null,
+          oViewModel.getProperty("/shareSendEmailSubject"),
+          oViewModel.getProperty("/shareSendEmailMessage"),
+        );
       },
 
       /**
@@ -175,7 +197,20 @@ sap.ui.define(
             "/tableNoDataText",
             this.getResourceBundle().getText("worklistNoDataWithSearchText"),
           );
+        } else {
+          oViewModel.setProperty(
+            "/tableNoDataText",
+            this.getResourceBundle().getText("tableNoDataText"),
+          );
         }
+      },
+
+      _updateActionButtons: function () {
+        const hasSelectedItems = this._oTable.getSelectedItems().length > 0;
+        this.getModel("worklistView").setProperty(
+          "/hasSelectedItems",
+          hasSelectedItems,
+        );
       },
 
       /**
@@ -184,9 +219,7 @@ sap.ui.define(
        * @private
        */
       _showErrorMessage: function (sMsg) {
-        MessageBox.error(sMsg, {
-          styleClass: this.getOwnerComponent().getContentDensityClass(),
-        });
+        MessageBox.error(sMsg);
       },
 
       /**
@@ -215,14 +248,24 @@ sap.ui.define(
         iRequestNumber,
         iTotalRequests,
       ) {
-        // we could create a counter for successful and one for failed requests
-        // however, we just assume that every single request was successful and display a success message once
+        if (!bSuccess) {
+          this._iFailedRequests++;
+        }
         if (iRequestNumber === iTotalRequests) {
-          MessageToast.show(
-            this.getModel("i18n")
-              .getResourceBundle()
-              .getText("StockRemovedSuccessMsg", [iTotalRequests]),
-          );
+          this.getView().setBusy(false);
+          if (this._iFailedRequests > 0) {
+            this._showErrorMessage(
+              this.getModel("i18n")
+                .getResourceBundle()
+                .getText("StockRemovedErrorMsg"),
+            );
+          } else {
+            MessageToast.show(
+              this.getModel("i18n")
+                .getResourceBundle()
+                .getText("StockRemovedSuccessMsg", [iTotalRequests]),
+            );
+          }
         }
       },
 
@@ -241,14 +284,24 @@ sap.ui.define(
         iRequestNumber,
         iTotalRequests,
       ) {
-        // we could create a counter for successful and one for failed requests
-        // however, we just assume that every single request was successful and display a success message once
+        if (!bSuccess) {
+          this._iFailedRequests++;
+        }
         if (iRequestNumber === iTotalRequests) {
-          MessageToast.show(
-            this.getModel("i18n")
-              .getResourceBundle()
-              .getText("StockUpdatedSuccessMsg", [iTotalRequests]),
-          );
+          this.getView().setBusy(false);
+          if (this._iFailedRequests > 0) {
+            this._showErrorMessage(
+              this.getModel("i18n")
+                .getResourceBundle()
+                .getText("StockUpdatedErrorMsg"),
+            );
+          } else {
+            MessageToast.show(
+              this.getModel("i18n")
+                .getResourceBundle()
+                .getText("StockUpdatedSuccessMsg", [iTotalRequests]),
+            );
+          }
         }
       },
 
@@ -263,6 +316,8 @@ sap.ui.define(
 
         aSelectedProducts = this.byId("table").getSelectedItems();
         if (aSelectedProducts.length) {
+          this.getView().setBusy(true);
+          this._iFailedRequests = 0;
           for (i = 0; i < aSelectedProducts.length; i++) {
             oProduct = aSelectedProducts[i];
             oProductId = oProduct.getBindingContext().getProperty("ProductID");
@@ -301,26 +356,35 @@ sap.ui.define(
       onUpdateStockObjects: function () {
         var aSelectedProducts, i, sPath, oProductObject;
 
-        aSelectedProducts = this.byId("my_table").getSelectedItems();
-        if (aSelectedProducts.length < 0) {
+        aSelectedProducts = this.byId("table").getSelectedItems();
+        if (aSelectedProducts.length > 0) {
+          this.getView().setBusy(true);
+          this._iFailedRequests = 0;
           for (i = 0; i < aSelectedProducts.length; i++) {
-            sPath = aSelectedProducts[i].getBindingContext().getPaths();
-            this.getModel().update(sPath, {
-              success: this._handleReorderActionResult.bind(
-                this,
-                oProductObject.ProductID,
-                true,
-                i + 1,
-                aSelectedProducts.length,
-              ),
-              error: this._handleReorderActionResult.bind(
-                this,
-                oProductObject.ProductID,
-                false,
-                i + 1,
-                aSelectedProducts.length,
-              ),
-            });
+            sPath = aSelectedProducts[i].getBindingContext().getPath();
+            oProductObject = aSelectedProducts[i]
+              .getBindingContext()
+              .getObject();
+            this.getModel().update(
+              sPath,
+              { UnitsInStock: oProductObject.UnitsInStock + 5 },
+              {
+                success: this._handleReorderActionResult.bind(
+                  this,
+                  oProductObject.ProductID,
+                  true,
+                  i + 1,
+                  aSelectedProducts.length,
+                ),
+                error: this._handleReorderActionResult.bind(
+                  this,
+                  oProductObject.ProductID,
+                  false,
+                  i + 1,
+                  aSelectedProducts.length,
+                ),
+              },
+            );
           }
         } else {
           this._showErrorMessage(
